@@ -1,5 +1,7 @@
 # Security Evidence Workbench
 
+[![CI](https://github.com/Frogman2745/Security-Evidence-Workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/Frogman2745/Security-Evidence-Workbench/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Problem.** The CISA Known Exploited Vulnerabilities catalog says which vulnerabilities attackers are using, but not which of *your* assets to review first or how to prove later why a decision was made. This workbench turns the catalog into a human review queue where every candidate cites its source and every decision is recorded in a tamper-evident log.
 
 ![Local analyst review workspace](docs/overview.png)
