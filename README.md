@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/Frogman2745/Security-Evidence-Workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/Frogman2745/Security-Evidence-Workbench/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+**[Try the read-only demo →](https://frogman2745.github.io/Security-Evidence-Workbench/)** (no install; [example search](https://frogman2745.github.io/Security-Evidence-Workbench/?q=SonicWall%20authentication))
+
 **Problem.** The CISA Known Exploited Vulnerabilities catalog says which vulnerabilities attackers are using, but not which of *your* assets to review first or how to prove later why a decision was made. This workbench turns the catalog into a human review queue where every candidate cites its source and every decision is recorded in a tamper-evident log.
 
 ![Local analyst review workspace](docs/overview.png)
@@ -18,7 +20,9 @@
 
 ## Run it
 
-Python 3.11+ and the standard library only. From a fresh clone:
+**In the browser:** https://frogman2745.github.io/Security-Evidence-Workbench/ is the same page in read-only mode, built by `build_static_demo.py` and published by GitHub Actions on every push to `main`. Search runs in your browser (a JavaScript port of the BM25 search, tested to rank exactly like the Python version), the page makes no network requests, and its Content-Security-Policy allows only its own hash-pinned scripts and styles. Recording decisions needs the local app.
+
+**Locally:** Python 3.11+ and the standard library only. From a fresh clone:
 
 ```bash
 python validate_feed.py && python review_app.py init && python review_app.py serve
@@ -33,7 +37,7 @@ python -m unittest discover -v   # source grounding, hash mismatch, hostile text
 python test_review_app.py        # records a decision, edits it, and confirms the log catches the edit
 ```
 
-CI runs the feed validation and both test commands on every push and pull request.
+`test_static_demo.py` (part of the discover run) checks the public demo: no decision form or token, every inline script and style pinned in the CSP, embedded evidence identical to the validated source, hostile source text kept inert, and JavaScript and Python search returning the same ranking for 16 queries. CI runs the feed validation and all tests on every push and pull request.
 
 ## Results and limitations
 

@@ -27,18 +27,27 @@ footer{margin-top:25px;color:#aabbd3;font-size:13px;line-height:1.5}
 """
 
 
-def render_page(candidates, decisions, evidence, search_result, query, token):
+READ_ONLY_DECISION = ("<div class='decision'><h4>Record a human review</h4><p class='empty'>This public demo is "
+                      "read-only. Clone the repository and run <code>python review_app.py serve</code> to record "
+                      "decisions in the hash-linked local log.</p></div>")
+
+
+def render_page(candidates, decisions, evidence, search_result, query, token, read_only=False):
+    """Render the workspace. read_only=True is the public static demo: no decision
+    form, no session token, and search runs in the browser instead of the server."""
     e = lambda value: html.escape(str(value), quote=True)
     by_key = {(row["asset_id"], row["cve_id"]): row for row in evidence}
     pending = sum(row["review_status"] == "NEEDS_VERSION_AND_CONFIGURATION_REVIEW" for row in candidates)
     high = sum(row["business_criticality"].lower() == "high" for row in candidates)
     reviewed = len(candidates) - pending
     parts = [f"<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Security Evidence Workbench</title><style>{STYLE}</style><main class='shell'>",
-             "<header class='top'><div><div class='eyebrow'>Security operations / portfolio lab</div><h1>Evidence workbench</h1><p class='muted'>Turn known exploited vulnerability intelligence into a traceable, human-reviewed queue.</p></div><div class='source'>Pinned source: <a href='https://www.cisa.gov/known-exploited-vulnerabilities-catalog'>CISA KEV</a><br>Snapshot: 2026-11-08<br><span class='muted'>Local demonstration</span></div></header>",
+             "<header class='top'><div><div class='eyebrow'>Security operations / portfolio lab</div><h1>Evidence workbench</h1><p class='muted'>Turn known exploited vulnerability intelligence into a traceable, human-reviewed queue.</p></div><div class='source'>Pinned source: <a href='https://www.cisa.gov/known-exploited-vulnerabilities-catalog'>CISA KEV</a><br>Snapshot: 2026-11-08<br><span class='muted'>" + ("Read-only public demo" if read_only else "Local demonstration") + "</span></div></header>",
              "<div class='banner'><strong>Synthetic demonstration.</strong> Product-name matches are review candidates, not confirmed vulnerable systems. Verify installed versions, configuration, and remediation evidence. CISA due dates are source fields, not deadlines for this fictional organization.</div>",
              f"<section class='stats' aria-label='Queue overview'><div class='stat'><span>Review candidates</span><strong>{len(candidates)}</strong><small>Product-name matches</small></div><div class='stat'><span>High criticality</span><strong>{high}</strong><small>Synthetic asset context</small></div><div class='stat'><span>Needs verification</span><strong>{pending}</strong><small>Version and configuration</small></div><div class='stat'><span>Reviewed status</span><strong>{reviewed}</strong><small>Human status changes</small></div></section>",
              "<div class='grid'><div><section class='panel'><h2>Search source evidence</h2><p class='muted'>Read-only retrieval from the pinned CISA snapshot. Text in source fields is untrusted data.</p>",
-             f"<form class='search' method='get' action='/'><input aria-label='Search evidence' name='q' maxlength='200' placeholder='Search a CVE, product, or weakness' value='{e(query)}'><button>Search evidence</button></form>"]
+             (f"<form class='search' id='search-form' role='search'><input id='search-q' aria-label='Search evidence' name='q' maxlength='200' placeholder='Search a CVE, product, or weakness' value='{e(query)}'><button>Search evidence</button></form><div id='search-results' aria-live='polite'></div>"
+              if read_only else
+              f"<form class='search' method='get' action='/'><input aria-label='Search evidence' name='q' maxlength='200' placeholder='Search a CVE, product, or weakness' value='{e(query)}'><button>Search evidence</button></form>")]
     if search_result:
         parts.append(f"<div class='results'><strong>{e(search_result['answer'])}</strong>")
         if not search_result["results"]:
@@ -55,9 +64,12 @@ def render_page(candidates, decisions, evidence, search_result, query, token):
         label = "Needs verification" if status == "NEEDS_VERSION_AND_CONFIGURATION_REVIEW" else status.replace("_", " ").title()
         parts.extend((f"<details class='candidate' data-status='{e(status)}'><summary><div><span class='id'>{e(row['asset_id'])} / {e(row['cve_id'])}</span><h3>{e(item['vulnerability_name'])}</h3><span class='meta'>{e(item['vendor'])} · {e(item['product'])} · CISA added {e(row['date_added'])}</span></div><div class='badges'><span class='badge {e(row['business_criticality'].lower())}'>{e(row['business_criticality'])} criticality</span><span class='badge status'>{e(label)}</span></div></summary>",
                      f"<div class='candidate-body'><div><h4>Source evidence</h4><p>{e(item['description'])}</p><p><small>CISA due-date field: {e(row['cisa_due_date'])}. This is not a lab deadline.</small></p><p><a href='{e(row['evidence_url'])}'>View CISA catalog</a></p><p class='mono'>Snapshot SHA-256: {e(row['source_sha256'])}</p><small>Next check: verify installed version and configuration against vendor guidance. Preserve evidence in the reviewer rationale.</small></div>",
+                     READ_ONLY_DECISION + "</div></details>" if read_only else
                      f"<form class='decision' method='post' action='/decide'><h4>Record a human review</h4><input type='hidden' name='token' value='{e(token)}'><input type='hidden' name='asset_id' value='{e(row['asset_id'])}'><input type='hidden' name='cve_id' value='{e(row['cve_id'])}'><label for='status-{e(row['asset_id'])}-{e(row['cve_id'])}'>New status</label><select id='status-{e(row['asset_id'])}-{e(row['cve_id'])}' name='status'>" + "".join(f"<option value='{e(value)}'>{e(value.replace('_',' ').title())}</option>" for value in ("INVESTIGATING", "NOT_AFFECTED", "AFFECTED", "REMEDIATED", "NEEDS_VERSION_AND_CONFIGURATION_REVIEW") if value != status) + f"</select><label for='reviewer-{e(row['asset_id'])}-{e(row['cve_id'])}'>Reviewer</label><input id='reviewer-{e(row['asset_id'])}-{e(row['cve_id'])}' name='reviewer' maxlength='80' required placeholder='Your name'><label for='rationale-{e(row['asset_id'])}-{e(row['cve_id'])}'>Evidence and rationale</label><textarea id='rationale-{e(row['asset_id'])}-{e(row['cve_id'])}' name='rationale' maxlength='2000' required placeholder='What did you verify? Include version, configuration, and source.'></textarea><button>Record decision</button></form></div></details>"))
     parts.append("</div></div><aside><section class='panel'><h2>Review guidance</h2><p class='muted'>Use the queue to separate evidence from assumptions.</p><ol><li>Confirm the installed product and version.</li><li>Check vendor guidance and exposure.</li><li>Record a status with supporting evidence.</li><li>Run the decision-log integrity check.</li></ol><p class='muted'>The source is pinned; refresh before using it for current prioritization.</p></section><section class='panel audit'><h2>Recent decisions</h2>")
-    if not decisions:
+    if not decisions and read_only:
+        parts.append("<p class='empty'>The public demo records no decisions. Locally, each decision is hash-linked to the one before it, and <code>python review_app.py check</code> fails if any is edited.</p>")
+    elif not decisions:
         parts.append("<p class='empty'>No local review decisions yet. Open a candidate to record one.</p>")
     for row in decisions:
         parts.append(f"<div class='event'><strong>{e(row['asset_id'])} / {e(row['cve_id'])}</strong><span>{e(row['old_status'].replace('_',' ').title())} → {e(row['new_status'].replace('_',' ').title())}</span><p>{e(row['rationale'])}</p><small>{e(row['reviewer'])} · {e(row['at_utc'])}</small></div>")
