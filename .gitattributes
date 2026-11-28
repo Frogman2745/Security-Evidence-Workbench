@@ -1,0 +1,5 @@
+# Pinned source files are hashed byte-for-byte. Keep their line endings exactly
+# as committed so a Windows checkout (core.autocrlf=true) still matches the hash.
+data/*.json -text
+data/*.csv -text
+*.json -text

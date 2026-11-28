@@ -6,6 +6,10 @@ if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
 }
 python validate_feed.py
 if ($LASTEXITCODE -ne 0) { throw 'Saved CISA snapshot failed validation.' }
+# init is idempotent: it creates the local database on a fresh clone and
+# leaves existing decisions untouched.
+python review_app.py init
+if ($LASTEXITCODE -ne 0) { throw 'Could not create the local review database.' }
 python review_app.py check
 if ($LASTEXITCODE -ne 0) { throw 'Decision log failed its integrity check.' }
 $url = 'http://127.0.0.1:8765/'
