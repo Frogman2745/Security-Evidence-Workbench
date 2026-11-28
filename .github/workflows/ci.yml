@@ -18,3 +18,8 @@ jobs:
         run: python -m unittest discover -v
       - name: Decision log and tamper detection
         run: python test_review_app.py
+      - name: Public demo (read-only, CSP, JS/Python search parity)
+        run: |
+          node --version   # fail loudly instead of skipping the parity test
+          python -m unittest -v test_static_demo
+          python build_static_demo.py
