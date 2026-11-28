@@ -1,24 +1,52 @@
 # Security Evidence Workbench
 
-A portfolio project for security engineering, applied AI, and GRC roles. It turns public vulnerability intelligence into a reviewable decision queue with source citations, integrity checks, human approval, and an audit trail.
+**Problem.** The CISA Known Exploited Vulnerabilities catalog says which vulnerabilities attackers are using, but not which of *your* assets to review first or how to prove later why a decision was made. This workbench turns the catalog into a human review queue where every candidate cites its source and every decision is recorded in a tamper-evident log.
 
 ![Local analyst review workspace](docs/overview.png)
 
-The local workspace shows a compact candidate queue, source evidence behind each candidate, status filtering, a focused human decision form, and recent audit events. The screenshot shows a synthetic demonstration state.
+*The running local app, in a synthetic demonstration state: candidate queue, source evidence, decision form, and recent audit events.*
 
-For an interview-ready walkthrough, see the [five-minute demo guide](DEMO_GUIDE.md).
+## What I built, and the key decisions
 
-## Run locally
+- **Pinned source.** The CISA KEV feed (1,769 entries, catalog `2026.11.06`) is saved and checked against a SHA-256 before anything else runs, so every candidate traces to one exact snapshot.
+- **No automatic findings.** Matching a vendor and product name does not prove an installed version is affected, so all seven candidates from the four synthetic assets stay at `NEEDS_VERSION_AND_CONFIGURATION_REVIEW` until a person decides.
+- **Tamper-evident decisions.** Each review decision is hash-linked to the one before it; `review_app.py check` fails if any recorded decision is edited.
+- **GRC mapping that admits gaps.** The [evidence register](GRC_EVIDENCE_REGISTER.md) maps artifacts to NIST CSF 2.0 and lists the controls still missing.
+- **AI kept on a short leash.** Search is deterministic BM25 retrieval. The optional model path can only select exact quotes, which are re-checked against the source before display; it cannot record decisions.
 
-On Windows, run this from any PowerShell prompt:
+## Run it
 
-```powershell
-powershell -ExecutionPolicy Bypass -File "C:\Users\MrFrog\Security-Evidence-Workbench\start.ps1"
+Python 3.11+ and the standard library only. From a fresh clone:
+
+```bash
+python validate_feed.py && python review_app.py init && python review_app.py serve
 ```
 
-Or open this folder in VS Code, open its terminal in the project folder, and run `powershell -ExecutionPolicy Bypass -File .\start.ps1`. The script validates the saved snapshot and decision log, then opens the local review page. Press Ctrl+C in the terminal to stop the server. Python 3.11 or newer is the only required runtime; the default review workflow uses Python's standard library. Git and GitHub CLI are useful for publishing source code but are not needed to run it. The optional live AI evaluation needs the `openai` package, a configured API key, and a supported model.
+Then open http://127.0.0.1:8765/. On Windows, `powershell -ExecutionPolicy Bypass -File .\start.ps1` does the same and opens the browser. The page binds to localhost, has no authentication, and uses synthetic assets: do not expose it to the internet.
 
-The page is a localhost demonstration with synthetic assets. Do not expose it to the internet or use it as a production vulnerability-management system.
+## How it's tested
+
+```bash
+python -m unittest discover -v   # source grounding, hash mismatch, hostile text in source descriptions
+python test_review_app.py        # records a decision, edits it, and confirms the log catches the edit
+```
+
+CI runs the feed validation and both test commands on every push and pull request.
+
+## Results and limitations
+
+- 1,769 KEV entries validated against the pinned hash; 7 review candidates from 4 synthetic assets; 0 decisions in the shipped demonstration export.
+- The nine-question retrieval baseline (`python evaluate_ai.py`) measures whether the right CVE appears in the top five, not answer quality.
+- **No live model call has been run or scored.** No claim is made about model accuracy or prompt-injection resistance.
+- Synthetic assets only. A KEV listing is an input to prioritization; it does not prove an asset is affected.
+
+## What's next
+
+A labeled live-model evaluation before any AI accuracy claim; version-aware matching; authentication before anything leaves localhost.
+
+For an interview walkthrough, see the [five-minute demo guide](DEMO_GUIDE.md). Details of each step follow.
+
+## Details
 
 ## Business question
 
